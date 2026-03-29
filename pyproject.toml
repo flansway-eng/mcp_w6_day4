@@ -1,0 +1,13 @@
+[project]
+name = "mcp-w6-day4"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "autogen-core>=0.7,<0.8",
+    "autogen-ext[mcp,openai]>=0.7,<0.8",
+    "mcp>=1.26.0",
+    "python-dotenv>=1.2.2",
+    "requests>=2.33.0",
+]
