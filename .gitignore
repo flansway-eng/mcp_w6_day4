@@ -5,3 +5,6 @@ __pycache__/
 cache/
 *.log
 .env
+logs/
+.pids/
+day5_final/data/*.db

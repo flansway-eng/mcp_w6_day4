@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import html
+from pathlib import Path
+
+import gradio as gr
+from dotenv import load_dotenv
+
+from traces import DB_PATH, history_for_trader, list_traders, recent_traces, recent_trades
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(override=True)
+load_dotenv(BASE_DIR / ".env.sample", override=False)
+
+
+def fmt_holdings(holdings: dict) -> str:
+    if not holdings:
+        return "—"
+    return ", ".join(f"{k}: {v}" for k, v in holdings.items())
+
+
+def trader_card(trader: dict) -> str:
+    history = history_for_trader(trader["name"], limit=6, db_path=DB_PATH)
+    latest_values = " → ".join(
+        str(int(item["portfolio_value"])) for item in reversed(history)
+    ) if history else "n/a"
+
+    return f"""
+    <div style="border:1px solid #ddd;border-radius:12px;padding:12px;margin-bottom:12px;background:#fff;">
+      <h3 style="margin:0 0 8px 0;">{html.escape(trader['name'])}</h3>
+      <div><b>Modèle :</b> {html.escape(trader['model_label'])}</div>
+      <div><b>Cash :</b> {float(trader['cash']):,.2f}</div>
+      <div><b>Holdings :</b> {html.escape(fmt_holdings(trader['holdings']))}</div>
+      <div><b>Dernière décision :</b> {html.escape(trader['last_decision'])}</div>
+      <div style="margin-top:8px;"><b>Stratégie :</b> {html.escape(trader['strategy'])}</div>
+      <div style="margin-top:8px;"><b>Historique portefeuille :</b> {html.escape(latest_values)}</div>
+    </div>
+    """
+
+
+def render_dashboard() -> str:
+    traders = list_traders(DB_PATH)
+    trades = recent_trades(16, DB_PATH)
+    traces = recent_traces(24, DB_PATH)
+
+    cards = "".join(trader_card(t) for t in traders)
+
+    trade_items = "".join(
+        f"<li><b>{html.escape(t['trader_name'])}</b> | {html.escape(t['side'])} "
+        f"{html.escape(t['symbol'])} x{t['qty']} @ {float(t['price']):.2f} "
+        f"— {html.escape(t['created_at'])}</li>"
+        for t in trades
+    ) or "<li>Aucun trade</li>"
+
+    trace_items = "".join(
+        f"<li><b>{html.escape(t['trader_name'])}</b> [{html.escape(t['event_type'])}] "
+        f"{html.escape(t['message'])} — {html.escape(t['created_at'])}</li>"
+        for t in traces
+    ) or "<li>Aucune trace</li>"
+
+    return f"""
+    <div style="font-family:Arial, sans-serif; background:#f6f8fb; padding:16px;">
+      <h1 style="margin-top:0;">Jour 5 Final — Trading Floor MVP</h1>
+      <p>Base SQLite : <code>{html.escape(str(DB_PATH))}</code></p>
+
+      <div style="display:grid; grid-template-columns:repeat(2, minmax(300px, 1fr)); gap:12px;">
+        {cards}
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
+        <div style="border:1px solid #ddd;border-radius:12px;padding:12px;background:#fff;">
+          <h3>Trades récents</h3>
+          <ul>{trade_items}</ul>
+        </div>
+        <div style="border:1px solid #ddd;border-radius:12px;padding:12px;background:#fff;">
+          <h3>Traces récentes</h3>
+          <ul>{trace_items}</ul>
+        </div>
+      </div>
+    </div>
+    """
+
+
+with gr.Blocks(title="Jour 5 Final — Trading Floor MVP") as demo:
+    gr.Markdown(
+        """
+# Jour 5 Final — Trading Floor MVP
+
+1. Lancez `reset_traders.py`
+2. Lancez `trading_floor.py` dans un terminal
+3. Lancez `app.py` dans un autre terminal
+4. Cliquez sur **Rafraîchir**
+        """
+    )
+    dashboard = gr.HTML()
+    refresh = gr.Button("Rafraîchir")
+    demo.load(render_dashboard, inputs=None, outputs=dashboard)
+    refresh.click(render_dashboard, inputs=None, outputs=dashboard)
+
+if __name__ == "__main__":
+    demo.launch()
