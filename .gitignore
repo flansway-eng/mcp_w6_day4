@@ -8,3 +8,5 @@ cache/
 logs/
 .pids/
 day5_final/data/*.db
+*.bak
+*.bak.*
